@@ -25,7 +25,6 @@ const MODELOS = (() => {
   function empilhadeira() {                                    // reach stacker
     const m = new Molde(); m.caixa(-0.5, 1.1, 0, 7.4, 1.2, 3.2, "#c8402a", METAL); m.caixa(-3.6, 1.2, 0, 1.6, 1.6, 3.4, "#33393d", METAL); for (const s of [-1, 1]) { roda(m, 2.4, s * 1.7, 0.95, 0.9); roda(m, -2.8, s * 1.6, 0.9, 0.6); } m.caixa(-0.6, 2.3, 0, 1.8, 1.9, 1.5, "#23323b", VIDRO); m.caixa(-0.6, 4.2, 0, 2, 0.15, 1.7, "#c8402a"); m.viga([-3, 3.2, 0], [5.4, 7.4, 0], 0.9, 1, "#e0a21c"); m.viga([5.4, 7.4, 0], [6.2, 6.2, 0], 0.5, 0.5, PRETO); m.caixa(6.2, 5.8, 0, 0.7, 0.5, 12, "#e0a21c", METAL); return m;
   }
-  function pessoa() { const m = new Molde(64); m.caixa(0, 0, 0, 0.3, 0.85, 0.36, "#26364d"); m.caixa(0, 0.85, 0, 0.34, 0.62, 0.5, "#ff6a14"); m.caixa(0, 1.1, 0, 0.36, 0.1, 0.52, "#f2f27a"); m.caixa(0, 1.47, 0, 0.22, 0.24, 0.2, "#7a4d35"); m.caixa(0, 1.66, 0, 0.3, 0.14, 0.27, "#f4f4ee"); return m; }
 
   // ---------- barcos. Origem no centro, na linha d'água. O porta-contêineres está em modelos_porto.js ----------
   const CONVES = 10.6;
@@ -129,5 +128,5 @@ const MODELOS = (() => {
   const cubo = (cor, mat = CONCRETO) => { const m = new Molde(32); m.caixa(0, 0, 0, 1, 1, 1, cor, mat); return m; };
   function defensa() { const m = new Molde(64); m.cil([0, -0.4, -0.2], [0, -0.4, -1], 0.7, BORRACHA, FOSCO, 10); m.caixa(0, -2.4, -1.15, 2, 3, 0.3, "#2c3236", METAL); return m; }
   function cabeco() { const m = new Molde(64); m.cil([0, 0, 0], [0, 0.6, 0], 0.32, AMARELO, METAL, 8); m.cil([0, 0.6, 0], [0, 0.85, 0], 0.5, AMARELO, METAL, 8); return m; }
-  return { carro, onibus, empilhadeira, pessoa, graneleiro, rebocador, balsa, lancha, saveiro, mastro, poste, arvore, pedra, farol, elevadorLacerda, guaritas, scanner, cubo, defensa, cabeco, CONVES };
+  return { carro, onibus, empilhadeira, graneleiro, rebocador, balsa, lancha, saveiro, mastro, poste, arvore, pedra, farol, elevadorLacerda, guaritas, scanner, cubo, defensa, cabeco, CONVES };
 })();

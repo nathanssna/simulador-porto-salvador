@@ -43,7 +43,7 @@ function atualizaPatio() { let n = 0; for (const q of T.quadras) for (const b of
 // ---------- peças móveis ----------
 const D = MODELOS, dyn = (m, max, o = {}) => M.peca(m, { max, ref: false, ...o }), P = {
   portico: dyn(D.portico(), 9, { ref: true }), lanca: dyn(D.lanca(62), 9, { ref: true }), trole: dyn(D.trole(), 9, { ref: true }), spread: dyn(D.spreader(), 40, { ref: true }), rtg: dyn(D.rtg(), 24), trtg: dyn(D.troleRTG(), 24),
-  carreta: dyn(D.carreta(), 300), plataforma: dyn(D.plataforma(), 80), cavalo: dyn(D.cavalo(), 240), carro: dyn(D.carro(), 420, { som: false }), onibus: dyn(D.onibus(), 40, { som: false }), reach: dyn(D.empilhadeira(), 4), gente: dyn(D.pessoa(), 60),
+  carreta: dyn(D.carreta(), 300), plataforma: dyn(D.plataforma(), 80), cavalo: dyn(D.cavalo(), 240), carro: dyn(D.carro(), 420, { som: false }), onibus: dyn(D.onibus(), 40, { som: false }), reach: dyn(D.empilhadeira(), 4),
   reboc: dyn(D.rebocador(), 2, { ref: true }), balsa: dyn(D.balsa(), 2, { ref: true }), lancha: dyn(D.lancha(), 6, { ref: true }), vela: dyn(D.saveiro(), 6, { ref: true }), gran: dyn(D.graneleiro(182, 30), 1, { ref: true }),
 }, cabos = M.lote("seg", 700, { ref: true }), linhas = M.lote("lin", 1600), halos = M.lote("lin", 9000);
 const pecas = [patio, moveis, fixos, ...Object.values(P), cabos, ...C.pecas];
@@ -84,14 +84,13 @@ function matriz(x, y, z, h, rol = 0) { const c = Math.cos(h), s = Math.sin(h), a
 function solta(p) { const g = M.g; g.deleteVertexArray(p.v); g.deleteBuffer(p.ib); const i = pecas.indexOf(p); if (i >= 0) pecas.splice(i, 1); }
 function atualizaNavio(n, v) { let k = 0; for (const b of n.baias) for (let r = 0; r < b.larg; r++) { const p = b.pilhas[r], z = (r - (b.larg - 1) / 2) * 2.55; for (let a = 0; a < p.length && k < 2600; a++) escreve(v.cx.dados, k++, p[a], b.ox, G.DECK + 3 + a * G.CH, z, 0); } M.poe(v.cx, v.cx.dados, k); }
 
-// ---------- figurantes: carros, ônibus, barcos, gente ----------
-const FIG = { carros: [], barcos: [], gente: [] };
+// ---------- figurantes: carros, ônibus, barcos ----------
+const FIG = { carros: [], barcos: [] };
 {
   const r = sorteador(12), vias = C.D.ruas.filter(({ c: [w] }) => w >= 100).map(({ c: [w, f], p }) => ({ t: new Trilha(p), w: w / 10, uma: f & 1 })).filter((v) => v.t.L > 30 && v.t.p.some((q) => Math.hypot(q[0] - 300, q[1] - 300) < 1700)), tot = vias.reduce((s, v) => s + v.t.L, 0);
   for (let i = 0; i < 380; i++) { let k = r() * tot, v = vias[0]; for (v of vias) { if ((k -= v.t.L) < 0) break; } FIG.carros.push({ v, s: r() * v.t.L, vel: 7 + r() * 8, ida: v.uma || r() < 0.5, l: r(), cor: CARRO[(r() * 8) | 0], bus: r() < 0.09 }); }
   FIG.barcos.push({ t: curva([[846, 170], [800, -60], [500, -760], [-900, -2600], [-3600, -6200], [-5200, -9000]]), s: 700, vel: 8, tipo: "balsa", L: 72, B: 16 }, { t: curva([[-5200, -9200], [-3300, -6000], [-700, -2700], [640, -820], [880, -80], [866, 160]]), s: 3800, vel: 8, tipo: "balsa", L: 72, B: 16 });
   for (let i = 0; i < 5; i++) { const x = -1900 + r() * 2400, z = -1100 - r() * 1300, d = 260 + r() * 420; FIG.barcos.push({ t: curva([[x, z], [x + d, z - d * 0.5], [x + d * 1.7, z + d * 0.4], [x + d * 0.8, z + d * 0.7], [x, z]]), s: r() * 900, vel: i % 2 ? 9 : 2.2, tipo: i % 2 ? "lancha" : "vela", L: i % 2 ? 11 : 13, B: 4, volta: 1 }); }
-  for (let i = 0; i < 44; i++) { const cais = i < 22, x = cais ? 20 + r() * 740 : 232 + r() * 88, z = cais ? [2.1, 24.6, 31.6][(r() * 3) | 0] : 236 + r() * 20; FIG.gente.push({ x, z, h: r() * 6, f: r() * 9 }); }
 }
 const REB = new Rebocadores((x, z) => C.mar(x, z));
 
@@ -226,7 +225,6 @@ function monta(dt, dtSim = 0) {
   // figurantes
   tFig += dt; for (const c of FIG.carros) { c.s += (c.ida ? 1 : -1) * c.vel * dt; const Lc = c.v.t.L; if (c.s > Lc) c.s -= Lc; if (c.s < 0) c.s += Lc; const [x, z] = c.v.t.em(c.s), h = c.v.t.rumo(c.s, 3) + (c.ida ? 0 : Math.PI), o = c.v.uma ? (c.l < 0.5 ? -1 : 1) * c.v.w * 0.22 : c.v.w * 0.24, X = x - Math.sin(h) * o, Z = z + Math.cos(h) * o; if (fora(X, 2, Z, 20)) continue; (c.bus ? L.onibus : L.carro).add(X, C.alt(X, Z) + 0.03, Z, h, c.bus ? CARRO[c.l < 0.5 ? 5 : 0] : c.cor); }
   for (const b of FIG.barcos) { b.s += b.vel * dt; if (b.s > b.t.L) b.s = 0; const [x, z] = b.t.em(b.s), h = b.t.rumo(b.s, 12), y = -3 + Math.sin(LZ.tempo * 0.9 + x) * 0.12; L[b.tipo].add(x, y, z, h, CASCOS[b.L % 5]); if (b.vel > 4) esteira(x, z, b.L, b.B, h, 0.7); }
-  for (const g of FIG.gente) { const a = Math.sin(tFig * 0.12 + g.f * 3), x = g.x + a * 5; L.gente.add(x, 0, g.z + Math.sin(tFig * 0.09 + g.f) * 0.4, Math.cos(tFig * 0.12 + g.f * 3) > 0 ? 0 : Math.PI); }
   L.reach.add(498, 0, 274, 1.57); L.reach.add(505, 0, 332, 0.2); L.reach.add(522, 0, 432, 0);
   L.gran.add(-80 - 0.851 * 17.5, -3, 104 - 0.525 * 17.5, Math.atan2(0.851, -0.525), CASCOS[3]);
   for (const r of REB.l) {                                     // rebocadores: posição vem do piloto (rebocadores.js)
