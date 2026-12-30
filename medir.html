@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Medir desempenho</title>
+<style>html,body{margin:0;height:100%;background:#111}iframe{border:0;width:100%;height:100%;display:block}
+#p{position:fixed;left:50%;top:70px;transform:translateX(-50%);width:min(640px,86vw);background:#101418ee;color:#fff;font:16px/1.5 system-ui,sans-serif;padding:16px 20px;border-radius:10px}#p b{font-size:19px}#p p{margin:6px 0}</style></head>
+<body><iframe id="f" src="index.html"></iframe><div id="p"><b id="v">Abrindo o simulador...</b><p id="d"></p></div>
+<script>
+// Abre o simulador e mostra a placa em uso, os quadros por segundo e o tempo do processador. Nada sai deste computador.
+const f = document.getElementById("f"), $ = (i) => document.getElementById(i); let q = [], cpu = [], placa = "", ult = 0;
+f.onload = () => {
+  const w = f.contentWindow, raf = w.requestAnimationFrame.bind(w);
+  w.requestAnimationFrame = (c) => raf((t) => { const a = performance.now(); c(t); cpu.push(performance.now() - a); if (ult) q.push(t - ult); ult = t; });
+  const inicio = performance.now();
+  setInterval(() => {
+    let M; try { M = w.APP.M; } catch { return; } if (!M || q.length < 5) return;
+    if (!placa) { const g = M.g, e = g.getExtension("WEBGL_debug_renderer_info"); placa = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); }
+    const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1], ms = med(q), c = med(cpu), pior = [...q].sort((x, y) => x - y)[Math.floor(q.length * 0.95)], fps = 1000 / ms, falta = 15 - (performance.now() - inicio) / 1000;
+    const soft = /swiftshader|llvmpipe|software|basic render/i.test(placa), integrada = /intel|uhd|iris|radeon\(tm\) graphics|vega/i.test(placa) && !/arc/i.test(placa);
+    $("v").textContent = falta > 0 ? `Medindo... ${Math.ceil(falta)} s` : soft ? "O navegador não está usando placa de vídeo nenhuma." : fps > 50 ? "Está fluido." : c > ms * 0.6 ? "O gargalo é o processador." : integrada ? "O navegador parece usar a placa integrada, não a dedicada." : "O gargalo é a placa de vídeo.";
+    $("d").innerText = `Placa em uso: ${placa}\n${fps.toFixed(0)} quadros por segundo, ${ms.toFixed(1)} ms por quadro, ${pior.toFixed(1)} ms nos piores\nProcessador: ${c.toFixed(1)} ms por quadro\nTela: ${M.tela.width} x ${M.tela.height}, nitidez ${Math.round((M.escala || 1) * 100)}%`;
+    if (q.length > 600) { q = q.slice(-300); cpu = cpu.slice(-300); }
+  }, 1000);
+};
+</script></body></html>

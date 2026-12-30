@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tecon Salvador em 3D</title>
+<meta name="description" content="Simulador 3D do fluxo de contêineres no Tecon Salvador, com o contorno real do porto e da cidade. Projeto independente de estudo, sem vínculo com a Wilson Sons.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--vd:rgba(7,22,31,.66);--lar:#ff7a2e;--fio:rgba(255,255,255,.13);--fraco:rgba(255,255,255,.72)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a2029;color:#fff;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:9px 14px;border-radius:8px;white-space:nowrap;min-height:40px}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}h2,h3,p,ul,ol{margin:0}
+#tela{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#tela:active{cursor:grabbing}
+#veu{position:fixed;inset:0;background:#06151d;opacity:0;pointer-events:none}
+.vid{background:var(--vd);border-radius:11px;padding:3px;display:flex;gap:2px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.vid button:hover{background:rgba(255,255,255,.14)}.vid button[aria-pressed=true]{background:#fff;color:#0b2029}
+#topo{position:fixed;z-index:3;top:calc(16px + env(safe-area-inset-top,0px));left:max(16px,2vw);right:max(16px,2vw);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;pointer-events:none}#topo>*{pointer-events:auto}
+#dir{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}#dir button[aria-expanded=true]{background:#fff;color:#0b2029}
+#base{position:fixed;z-index:2;left:0;right:0;bottom:0;padding:110px max(20px,3.2vw) calc(22px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:flex-end;gap:18px 32px;pointer-events:none;background:linear-gradient(transparent,rgba(4,18,26,.62));text-shadow:0 1px 8px rgba(4,20,28,.55)}
+#base button{pointer-events:auto;text-shadow:none}
+#info{max-width:720px}#tit{font-size:24px;line-height:1.2;font-weight:650;letter-spacing:-.01em;text-wrap:balance}#sub{margin-top:2px;color:rgba(255,255,255,.86)}
+#kpis{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:12px;font-size:14px;color:rgba(255,255,255,.82)}#kpis b{display:block;font-size:21px;line-height:1.15;color:#fff;font-weight:650;font-variant-numeric:tabular-nums}
+#passos{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}#passos li{opacity:.6;display:flex;align-items:center;gap:7px}#passos li::before{content:"";width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #fff}#passos .foi{opacity:.88}#passos .foi::before{background:#fff}#passos .aqui{opacity:1;font-weight:650}#passos .aqui::before{background:var(--lar);box-shadow:0 0 0 3px rgba(255,122,46,.35)}
+#prox{background:rgba(255,255,255,.17);margin-top:12px;font-weight:550}#prox:hover{background:rgba(255,255,255,.28)}
+#legenda{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:12px;font-size:14px}#legenda span{display:flex;align-items:center;gap:8px}#legenda i{width:18px;height:9px;border-radius:2px;background:var(--c)}#legenda b{font-variant-numeric:tabular-nums}
+#aviso{margin-top:10px;font-size:13px;color:rgba(255,255,255,.74)}
+#tempo{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none}#tempo time{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}#tempo .vid{pointer-events:auto;text-shadow:none}#tempo .vid button{padding:7px 11px;min-height:36px;font-size:14px}
+#pausa{width:42px;position:relative}#pausa::before,#pausa::after{content:"";position:absolute;top:11px;bottom:11px;width:4px;background:currentColor;border-radius:1px}#pausa::before{left:14px}#pausa::after{right:14px}#pausa.parado::before{left:15px;width:0;background:none;border:7px solid transparent;border-left:12px solid currentColor;border-right:0;border-radius:0}#pausa.parado::after{display:none}
+#lado{position:fixed;z-index:4;top:76px;right:max(16px,2vw);width:min(372px,calc(100vw - 32px));max-height:calc(100% - 250px);overflow:auto;padding:18px 20px 20px;border-radius:14px;background:rgba(8,26,36,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);scrollbar-width:thin}
+#fecha{float:right;margin:-7px -8px 0 8px;background:rgba(255,255,255,.1)}#lado h2{font-size:19px;font-weight:650;margin-bottom:8px}#lado h3{font-size:15px;font-weight:650;margin:20px 0 6px}#lado p,#lado li{font-size:14px;color:rgba(255,255,255,.88)}#lado ul{padding-left:18px;display:grid;gap:5px}#lado a{color:#8fd6ff}
+.pre{display:flex;flex-wrap:wrap;gap:6px;clear:both}.pre button{background:rgba(255,255,255,.1);font-size:14px}.pre button:hover{background:rgba(255,255,255,.2)}.nota{margin-top:8px!important;color:var(--fraco)!important}
+#lado label{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-top:12px;font-size:14px}#lado output{font-weight:650;font-variant-numeric:tabular-nums}#lado label input{grid-column:1/-1;width:100%;height:26px;accent-color:var(--lar);margin:0}
+.graf{margin-top:10px;font-size:13px;color:var(--fraco)}.graf canvas{display:block;width:100%;height:46px;margin-top:2px}
+.etq{position:fixed;z-index:1;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .25s}.etq.on{opacity:1}.etq b{position:absolute;left:0;bottom:8px;transform:translateX(-50%);white-space:nowrap;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:650;background:var(--lar);color:#2b0f00}
+#e-des b{background:#0b2029;color:#ffc09a;box-shadow:inset 0 0 0 1.5px var(--lar)}#e-blo b{background:#8fd6ff;color:#04202f}
+#nomes span{position:fixed;left:0;top:0;z-index:1;pointer-events:none;font-size:13px;font-weight:600;white-space:nowrap;padding:3px 9px;border-radius:6px;background:rgba(7,22,31,.7);transition:opacity .25s}
+#carga{position:fixed;inset:0;z-index:9;display:grid;place-content:center;gap:16px;justify-items:center;background:#0a2029;transition:opacity 1s;text-align:center;padding:24px}#carga.foi{opacity:0;pointer-events:none}#carga strong{font-size:26px;font-weight:650;letter-spacing:-.01em}#carga div{width:240px;height:3px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}#cbar{display:block;height:100%;background:#fff;transform:scaleX(0);transform-origin:0 50%;transition:transform .4s}#ctxt{color:var(--fraco);max-width:46ch}
+@media(max-width:900px){#base{flex-direction:column;align-items:flex-start;gap:14px;padding-bottom:16px}#tempo{align-items:flex-start;flex-direction:row;flex-wrap:wrap;align-items:center}#lado{top:124px;max-height:calc(100% - 330px)}}
+@media(max-width:620px){#tempo .vid{max-width:100%;flex-wrap:wrap}#tit{font-size:20px}#kpis{gap:4px 18px;font-size:13px}#kpis b{font-size:18px}button{padding:8px 11px}#aviso{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-modo="porto">
+<canvas id="tela" tabindex="0" aria-label="Terminal de contêineres em 3D"></canvas>
+<div id="veu"></div><div id="nomes" hidden aria-hidden="true"></div>
+<div class="etq" id="e-eu"><b>Este aqui</b></div><div class="etq" id="e-blo"><b>Sai antes</b></div><div class="etq" id="e-des"><b>Vai para cá</b></div>
+<div id="topo">
+  <div class="vid" role="group" aria-label="Visão"><button data-m="porto" aria-pressed="true">Porto</button><button data-m="um" aria-pressed="false">Um contêiner</button><button data-m="navio" aria-pressed="false">Navio inteiro</button></div>
+  <div id="dir"><div class="vid"><button id="auto" hidden>Câmera automática</button><button id="bnom" aria-pressed="false">Nomes</button><button id="bcen" aria-expanded="false">Operação</button><button id="bsob" aria-expanded="false">Fontes</button></div></div>
+</div>
+<div id="base">
+  <section id="info">
+    <h2 id="tit">Tecon Salvador</h2><p id="sub"></p>
+    <div id="kpis"><span><b id="k1">0</b>contêineres por hora no cais</span><span><b id="k2">0%</b>do pátio ocupado</span><span><b id="k3">0</b>de ciclo do caminhão</span><span><b id="k4">0</b>caminhões na fila</span></div>
+    <ol id="passos" hidden></ol>
+    <div id="legenda" hidden><span><i style="--c:#ff6a1c"></i><b id="l1">0</b> a bordo, vão descer</span><span><i style="--c:#2fd08a"></i><b id="l2">0</b> já desceram</span><span><i style="--c:#39aef0"></i><b id="l3">0</b> no pátio, vão embarcar</span><span><i style="--c:#b07bff"></i><b id="l4">0</b> já embarcaram</span></div>
+    <button id="prox" hidden>Próximo contêiner</button>
+    <p id="aviso">Simulação independente, sem vínculo com a Wilson Sons. Mapa: © colaboradores do OpenStreetMap.</p>
+  </section>
+  <div id="tempo">
+    <time id="hora"></time>
+    <div class="vid" role="group" aria-label="Luz"><button data-luz="relogio" aria-pressed="false" title="A luz segue o relógio da simulação">Relógio</button><button data-luz="manha" aria-pressed="false">Manhã</button><button data-luz="tarde" aria-pressed="true">Tarde</button><button data-luz="poente" aria-pressed="false">Pôr do sol</button><button data-luz="noite" aria-pressed="false">Noite</button></div>
+    <div class="vid" role="group" aria-label="Velocidade"><button id="pausa" aria-label="Pausar"></button><button data-v="auto" aria-pressed="true" title="De longe o tempo corre mais; de perto, mais devagar">Auto</button><button data-v="1" aria-pressed="false">1×</button><button data-v="5" aria-pressed="false">5×</button><button data-v="30" aria-pressed="false">30×</button><button data-v="120" aria-pressed="false">120×</button><button data-v="600" aria-pressed="false">600×</button></div>
+  </div>
+</div>
+<aside id="lado" hidden>
+  <button id="fecha">Fechar</button>
+  <div id="cen">
+    <h2>Mexa na operação</h2>
+    <div class="pre"><button data-p="hoje">Hoje</button><button data-p="cheio">Após a ampliação</button><button data-p="mistura">Pátio misturado</button><button data-p="queda">Gate fora do ar por 2 h</button></div>
+    <p class="nota" id="pnota">Escolha uma situação ou ajuste os controles.</p>
+    <label>Um navio a cada <output id="o-intervalo"></output><input type="range" id="r-intervalo" min="4" max="16" step="0.5"></label>
+    <label>Portêineres por navio <output id="o-portPorNavio"></output><input type="range" id="r-portPorNavio" min="1" max="3"></label>
+    <label>Tratores de pátio <output id="o-tratores"></output><input type="range" id="r-tratores" min="3" max="60"></label>
+    <label>RTGs no pátio <output id="o-rtgs"></output><input type="range" id="r-rtgs" min="12" max="23"></label>
+    <label>Caminhões por hora <output id="o-caminhoes"></output><input type="range" id="r-caminhoes" min="5" max="120" step="5"></label>
+    <label>Faixas de entrada no gate <output id="o-gates"></output><input type="range" id="r-gates" min="1" max="6"></label>
+    <p class="nota">Portêineres valem a partir do próximo navio. Mudar os RTGs recomeça a simulação.</p>
+    <h3>O que está acontecendo</h3><p id="leitura"></p>
+    <div class="graf">Contêineres por hora no cais<canvas id="g1"></canvas></div><div class="graf">Caminhões na fila do gate<canvas id="g2"></canvas></div><div class="graf">Ocupação do pátio<canvas id="g3"></canvas></div><p class="nota">Até 24 horas de operação.</p>
+  </div>
+  <div id="sob" hidden>
+    <h2>O que é real e o que é suposição</h2>
+    <p>Projeto independente de estudo, sem vínculo com a Wilson Sons, com a Codeba ou com o terminal. Navios, empresas, contêineres e horários são inventados.</p>
+    <h3>Dados públicos usados</h3>
+    <ul>
+      <li>Contorno dos cais, galpões, gates de entrada e saída, quebra-mar, ruas e cerca de 25 mil prédios da cidade: OpenStreetMap.</li>
+      <li>Relevo da Cidade Baixa e da Cidade Alta: dados abertos de elevação, suavizados.</li>
+      <li>Berços de 240 m (Ligação), 375 m (Água de Meninos) e 425 m (Santa Dulce): plano da Codeba de 2022.</li>
+      <li>9 portêineres: 3 Panamax, 3 Super Post Panamax e 3 New Panamax.</li>
+      <li>40 tratores, 12 deles elétricos, e 16 RTGs. A Abratec cita 35 tratores e 14 RTGs.</li>
+      <li>Ciclo de caminhão de 26 min e entrega de exportação até 12 h antes do navio.</li>
+      <li>Média de 76 contêineres por hora citada em 2023, com recorde de 110.</li>
+      <li>Em setembro de 2024, uma falha no sistema de acesso formou fila de mais de 6 km.</li>
+      <li>Posição do sol calculada para a latitude de Salvador.</li>
+    </ul>
+    <h3>Suposições minhas</h3>
+    <ul>
+      <li>O desenho das ruas dentro do pátio, simplificado e em curvas suaves para o trânsito fluir. Não é o traçado real do terminal.</li>
+      <li>A divisão das quadras, os nomes A1 a J e as regras de empilhamento.</li>
+      <li>Sentido das ruas internas, posição do scanner, das vagas de conferência e das 60 vagas dos tratores de pátio.</li>
+      <li>Cores e detalhes dos equipamentos, altura de prédios sem essa informação no mapa e cerca de 16 mil casas geradas onde o mapa está vazio.</li>
+      <li>Todas as caixas têm 40 pés. Velocidades, 3 faixas de gate e 15% das retiradas no scanner.</li>
+      <li>40 min de conferência na saída, valor ajustado para o ciclo ficar perto dos 26 min.</li>
+      <li>Fachadas, telhados e cores das casas e prédios, e as árvores da encosta e dos quintais. A posição dos prédios e o relevo são reais.</li>
+      <li>O caminho dos caminhões até o gate e na volta segue ruas reais, com as curvas suavizadas e um trecho simplificado perto do gate.</li>
+      <li>Forma e cor dos guindastes, caminhões, contêineres e navios: modelos genéricos, não cópias dos equipamentos do terminal. Os tratores de pátio aparecem como plataformas sem cabine.</li>
+      <li>Textura de concreto, asfalto, reboco, telha e grama, e a forma das nuvens: fotos genéricas, não tiradas no terminal nem em Salvador.</li>
+      <li>Manobra dos navios e dos rebocadores, pátio de vazios e o graneleiro no Cais de Ligação, que são só cenário.</li>
+    </ul>
+    <h3>Fontes</h3>
+    <ul>
+      <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap, dados sob licença ODbL</a></li>
+      <li><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles na AWS, relevo</a></li>
+      <li><a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven, fotos de materiais e de céu, licença CC0</a></li>
+      <li><a href="https://www.gov.br/portos-e-aeroportos/pt-br/assuntos/transporte-aquaviario/planejamento-portuario/plano-de-desenvolvimento-e-zoneamento-pdz/arquivos-pdz/pdz-salvador-2022-aprovado-portaria-minfra-no-2-de-2-de-janeiro-de-2023-pdf.pdf" target="_blank" rel="noopener">Codeba, PDZ do Porto de Salvador 2022</a></li>
+      <li><a href="https://wilsonsons.com.br/pt-br/teconsalvador/infraestrutura/" target="_blank" rel="noopener">Wilson Sons, infraestrutura</a></li>
+      <li><a href="https://abratec.terminais.org.br/tecon-salvador-s-a/" target="_blank" rel="noopener">Abratec, ficha do terminal</a></li>
+      <li><a href="https://cdn.wilsonsons.com.br/wp-content/uploads/2025/01/Tabela-Publica-Tecon-Salvador-2024-2025.pdf" target="_blank" rel="noopener">Tabela pública 2024/2025, deadline</a></li>
+      <li><a href="https://www.correio24horas.com.br/bahia/com-r-1-bilhao-investido-tecon-tera-condicoes-unicas-para-movimentacao-de-conteineres-0423" target="_blank" rel="noopener">Correio, produtividade</a></li>
+      <li><a href="https://muitainformacao.com.br/cidades/sistema-do-porto-de-salvador-apresenta-falha-e-caminhoneiros-enfrentam-fila-de-6-km/" target="_blank" rel="noopener">Muita Informação, fila de 6 km</a></li>
+    </ul>
+    <h3>Controles</h3><p>Arraste para girar, botão direito para deslizar, scroll para aproximar. W A S D para andar, Q e E para descer e subir, espaço para pausar. Clique em qualquer contêiner para segui-lo.</p>
+  </div>
+</aside>
+<div id="carga"><strong>Tecon Salvador</strong><div><i id="cbar"></i></div><span id="ctxt">Carregando</span></div>
+<script src="dados/salvador.js"></script>
+<script src="sim.js"></script>
+<script src="motor.js"></script>
+<script src="modelos.js"></script>
+<script src="modelos_porto.js"></script>
+<script src="cenario.js"></script>
+<script src="rebocadores.js"></script>
+<script src="cena.js"></script>
+</body>
+</html>
