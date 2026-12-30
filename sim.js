@@ -11,15 +11,22 @@ const G = {
   DECK: 9.5,                           // altura da base dos contêineres no convés
   BERCOS: [
     { nome: "Água de Meninos", x: 190, x0: 0, x1: 375, port: [70, 190, 310] },
-    { nome: "Santa Dulce dos Pobres", x: 580, x0: 360, x1: 785, port: [470, 580, 690] },
+    { nome: "Santa Dulce dos Pobres", x: 566, x0: 360, x1: 785, port: [470, 580, 690] },
   ],
   GATE: { z: 207, lanes: [433.4, 438.6, 426.9, 444.6, 450.4, 421.6] },
   SAIDA: { x: 194, z: 240, lanes: [185.8, 191.9, 199.5] },
   SCAN: { x: 62, z: 262 },
   CONF: 40 * 60,                       // conferência, lacre e amarração na saída (calibrado para o ciclo público de 26 min)
   DEADLINE: 12 * 3600, ABERTURA: 96 * 3600,
+  HORA0: 15.2,                         // hora do dia em que a simulação abre
+  TRANSB: 0.26, VAZIO: 0.2,            // parte da descarga que segue em outro navio; parte do resto que viaja vazia
+  // Pátio de vazios, fora do gate. col: colunas atendidas por cada reach stacker; via: rua dos caminhões; meio: onde a máquina gira
+  VAZ: { x0: 518, z0: 314, nx: 10, nz: 5, alto: 5, col: [[0, 3], [6, 9]], via: 352, meio: 338, braco: 6.2, parte: 0.2 },
 };
 
+// Movimento de caminhões por hora do dia, sem agendamento: todos querem vir no meio da manhã e no meio da tarde (suposição; a média é 1)
+const PROCURA = [0.3, 0.25, 0.2, 0.2, 0.3, 0.5, 0.9, 1.4, 2, 2.3, 2, 1.4, 1, 1.3, 2, 2.2, 1.7, 1.2, 0.8, 0.6, 0.5, 0.4, 0.3, 0.25];
+const SAI_VAZIO = [[652, 352], [652, 462], [668, 482], [746, 480.5], [831, 477.5], [890, 474.5]];
 // Quadras do pátio, encaixadas entre as vias reais. lado 1: faixa do caminhão do lado de terra; -1: do lado do mar.
 const QUADRAS = [
   { nome: "A1", x0: 121, n: 7, z0: 36.5, lado: 1, uso: "exp" },
@@ -84,7 +91,7 @@ const CHEGA = macia([[602, 987], [626, 1044], [596, 1057], [487, 1033], [373, 99
 const VOLTA = macia([[186, 262], [254, 262], [313, 276], [340, 310], [348, 355], [371, 404], [397, 462], [372, 476], [138, 420], [75, 402], [-22, 346], [-50, 385], [-90, 490], [-48, 526], [73, 532], [144, 562], [216, 601], [153, 645], [9, 730], [-61, 771], [-100, 783], [-205, 807], [-228, 822], [-276, 875]]);
 
 
-const PADRAO = { intervalo: 9, portPorNavio: 3, tratores: 40, rtgs: 16, caminhoes: 35, gates: 3, estrategia: "separar" };
+const PADRAO = { intervalo: 18.5, agendado: true, portPorNavio: 3, tratores: 40, rtgs: 16, caminhoes: 35, gates: 3, estrategia: "separar" };
 
 function sorteador(seed) {
   return () => {
@@ -244,6 +251,8 @@ function curva(pts, n = 24) {                                 // Catmull-Rom
 const giro = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 const FILA = new Rota(asfalta(CHEGA.filter((q) => q[1] > 260), 1.9, 14)), MALHA = new Malha(), CRUZA = new Set(Object.keys(NOS).filter((k) => new Set(VIAS.flatMap(([a, b]) => (a === k ? [b] : b === k ? [a] : []))).size > 2 || Object.values(FAIXAS).some((f) => f.includes(k)))), MED = { reto: 7, fila: 22, entra: 26 }, MED_RTG = { reto: 13, fila: 27, entra: 32 };
 
+// onde o caminhão de vazio sai da fila, em metros até o gate: na subida, antes da curva
+const D_VAZIO = (() => { let m = 0, d = 1e9; for (let s = 0; s < FILA.L; s += 0.5) { const k = dist(FILA.em(s), [476, 378]); if (k < d) { d = k; m = s; } } return FILA.L - m; })();
 // As duas voltas fechadas do norte do pátio, em caixas [x0, x1, z0, z1]. Se uma enche, todos esperam todos: o último a chegar aguarda fora dela
 MALHA.par["s7>c3"].o = 1.9;   // na z=262 todos andam pelo meio do pórtico do scanner, 1,9 m à direita do eixo
 const VOLTAS = [
@@ -315,15 +324,16 @@ class Terminal {
   agenda() {
     while (this.proxNavio < this.t + G.ABERTURA) {
       const longo = this.nNavio % 2 === 0, r = this.rnd;
-      const tam = longo ? [272, 300, 294, 334][this.nNavio / 2 % 4 | 0] : [186, 212, 218][this.nNavio % 3];
+      const tam = longo ? [300, 334, 366, 294][this.nNavio / 2 % 4 | 0] : [212, 232, 218][this.nNavio % 3];
       this.navios.push({
-        id: ++this.nNavio, longo, tam, boca: longo ? (tam > 320 ? 46 : 40) : 30, est: "previsto", eta: this.proxNavio,
-        U: Math.round((longo ? 195 : 120) * (0.9 + r() * 0.2)), E: Math.round((longo ? 185 : 115) * (0.9 + r() * 0.2)),
+        id: ++this.nNavio, longo, tam, boca: longo ? (tam > 350 ? 48 : tam > 320 ? 46 : 40) : 32, est: "previsto", eta: this.proxNavio,
+        U: Math.round((longo ? 440 : 280) * (0.9 + r() * 0.2)), E: Math.round((longo ? 410 : 262) * (0.9 + r() * 0.2)),
         baias: [], desc: 0, emb: 0, x: -2600, z: -2600, h: 0.3, cor: this.nNavio % 6, mod: longo ? (this.nNavio >> 1) % 4 : 4 + (this.nNavio % 3),
       });
       this.proxNavio += this.nNavio === 1 ? 2.8 * 3600 : this.P.intervalo * 3600 * (0.85 + r() * 0.3);
     }
   }
+  carga(frio) { const vazio = this.rnd() < G.VAZIO; return { vazio, reefer: !vazio && this.rnd() < frio }; }
   novoCont(o) {
     const c = { id: ++this.nid, cod: "SSA " + String(100000 + ((this.nid * 7919) % 900000)), reefer: false, tom: (this.rnd() * 9) | 0, etapa: 0, ...o };
     this.cont.add(c); this.sujos.add(c); return c;
@@ -332,9 +342,10 @@ class Terminal {
     const teto = this.nBaias * G.BAYCAP * 0.8; let usado = 950;        // o pátio nunca começa lotado
     for (const n of this.navios) {
       const falta = n.eta - this.t, f = falta < 24 * 3600 ? 1 : Math.max(0, 1 - (falta - 24 * 3600) / (72 * 3600));
-      for (let i = 0; i < Math.round(n.E * f) && usado < teto; i++, usado++) this.poe(this.novoCont({ tipo: "exp", navio: n, reefer: this.rnd() < 0.2, etapa: 2 }));
+      for (let i = 0; i < Math.round(n.E * f) && usado < teto; i++, usado++) this.poe(this.novoCont({ tipo: "exp", navio: n, ...(this.rnd() < G.TRANSB ? { trb: true } : this.carga(0.2)), etapa: 2 }));
     }
-    for (let i = 0; i < 950; i++) this.poe(this.novoCont({ tipo: "imp", navio: null, reefer: this.rnd() < 0.04, etapa: 3 }));
+    for (let i = 0; i < 950; i++) this.poe(this.novoCont({ tipo: "imp", navio: null, ...this.carga(0.04), etapa: 3 }));
+    this.encheVazios();
   }
   poe(c) {
     const b = this.escolheBaia(c, 400);
@@ -349,23 +360,24 @@ class Terminal {
   }
   empilha(c, b, r) { b.pilhas[r].push(c); b.n++; c.loc = { t: "patio", b, r }; c.casa = b; this.sujos.add(c); if (b.tag == null) b.tag = this.tag(c); }
   tira(c) { const { b, r } = c.loc; b.pilhas[r].splice(b.pilhas[r].indexOf(c), 1); b.n--; if (!b.n && !b.res) b.tag = null; }
-  tag(c) { return c.tipo === "imp" ? "imp" : c.navio.id; }
+  sobe(c) { return c.tipo === "exp" || !!c.dest; }                // vai embarcar: exportação ou transbordo
+  tag(c) { return c.dest ? c.dest.id : c.tipo === "imp" ? "imp" : c.navio.id; }
   acima(c) { if (c.loc.t !== "patio") return []; const p = c.loc.b.pilhas[c.loc.r]; return p.slice(p.indexOf(c) + 1); }
 
   // Onde guardar: reefer só na quadra com tomada; exportação perto do cais, junto do mesmo navio; importação perto do gate.
   escolheBaia(c, x) {
-    const sep = this.P.estrategia === "separar", tag = this.tag(c);
+    const sep = this.P.estrategia === "separar", tag = this.tag(c), sobe = this.sobe(c);
     let melhor = null, nota = 1e9;
     for (let volta = 0; volta < 2 && !melhor; volta++)
       for (const q of this.quadras) {
         if (q.reefer !== !!c.reefer && !(volta && !c.reefer)) continue;
-        if (!volta && sep && !c.reefer && (c.tipo === "exp") !== (q.uso === "exp")) continue;
+        if (!volta && sep && !c.reefer && sobe !== (q.uso === "exp")) continue;
         const anda = c.loc && c.loc.t !== "patio" && c.loc.t !== "navio"; // só interessa se houver caminho livre agora
         for (const b of q.baias) {
           if (b.n + b.res >= G.BAYCAP) continue;
           let s = this.rnd() * (sep ? 0.5 : 6) + (sep ? Math.abs(b.x - x) / 260 + this.rtgDe(q, b.b).fila.length * 0.25 + q.pista.oc.length * 0.1 : 0);
-          if (sep && c.tipo === "exp") s += b.tag === tag ? -3 : b.tag == null ? 0 : 4;
-          if (sep && c.tipo === "imp") s += (b.n + b.res) / 13 + (b.tag != null && b.tag !== "imp" ? 3 : 0);
+          if (sep && sobe) s += b.tag === tag ? -3 : b.tag == null ? 0 : 4;
+          if (sep && !sobe) s += (b.n + b.res) / 13 + (b.tag != null && b.tag !== "imp" ? 3 : 0);
           if (s < nota && (!anda || this.cabe(q.pista, b.x))) { nota = s; melhor = b; }
         }
       }
@@ -623,6 +635,7 @@ class Terminal {
       if (c.ate) { if (!c.ate()) return; m.prog.shift(); continue; }
       if (c.espera != null) { c.espera -= dt; if (c.espera > 0) return; m.prog.shift(); return; }
       let ok = true;
+      if (c.h != null) { const d = giro(m.h, c.h), n = m.v.h * dt; if (Math.abs(d) > n) { m.h += Math.sign(d) * n; return; } m.h = c.h; } // só a reach stacker gira
       for (const e of ["x", "z", "y"]) {
         if (c[e] == null) continue;
         const d = c[e] - m[e], s = m.v[e] * dt;
@@ -654,7 +667,7 @@ class Terminal {
     g.prog.push({ y: 16 }, { x: j.b.x, z: g.q.zs }, { ate: () => j.pronto }, { y: 1.5 }, { espera: 10 },
       { faz: () => { const c = j.v.leva; j.v.leva = null; this.pega(g, c); j.solto = true; j.feito(); } },
       { y: 16 }, { z }, { y: h }, { espera: 6 },
-      { faz: () => { const c = g.seg; g.seg = null; j.b.res--; this.empilha(c, j.b, r); c.etapa = c.tipo === "imp" ? 3 : 2; c.destino = null; } }, { y: 16 });
+      { faz: () => { const c = g.seg; g.seg = null; j.b.res--; this.empilha(c, j.b, r); if (c.dest) { c.tipo = "exp"; c.navio = c.dest; c.dest = null; } c.etapa = c.tipo === "imp" ? 3 : 2; c.destino = null; } }, { y: 16 });
   }
   busca(g, j) {
     const c = j.c, b = c.loc.b, r0 = c.loc.r, h = b.pilhas.map((p) => p.length), rz = (r) => this.zFila(g.q, r);
@@ -685,16 +698,17 @@ class Terminal {
       n.baias.push(b);
     }
     // atraca com a proa ao sul: a baia da proa já é a mais ao sul
-    // plano: cada zona do navio tem baias com carga a descer; o embarque ocupa o espaço que abriu
+    // plano: cada zona do navio tem baias com carga a descer; o embarque ocupa o espaço que abriu. O que está na popa segue viagem:
+    // ali a baia fica no começo da faixa do cais, onde só cabe um trator, e a fila voltaria para o pátio
     n.k = Math.min(this.P.portPorNavio, 3);
     n.planos = []; const porZona = nb / n.k; let falta = n.U;
     for (let z = 0; z < n.k; z++) {
       const bs = n.baias.slice(Math.round(z * porZona), Math.round((z + 1) * porZona)); let meta = Math.round(falta / (n.k - z)); falta -= meta;
       const cap = bs.map(() => 0); let i = 0, giros = 0;
-      while (meta > 0 && giros++ < 400) { const j = i++ % bs.length; const max = bs[j].pilhas.reduce((s, p) => s + p.length, 0); if (cap[j] < max) { const q = Math.min(meta, 4, max - cap[j]); cap[j] += q; meta -= q; } }
+      while (meta > 0 && giros++ < 400) { const j = i++ % bs.length; const max = bs[j].ox < -112 ? 0 : bs[j].pilhas.reduce((s, p) => s + p.length, 0); if (cap[j] < max) { const q = Math.min(meta, 4, max - cap[j]); cap[j] += q; meta -= q; } }
       n.planos.push(bs.map((b, j) => {
         const ord = []; const h = b.pilhas.map((p) => p.length);
-        for (let q = 0; q < cap[j]; q++) { let m = -1; for (let r = 0; r < b.larg; r++) if (h[r] > 0 && (m < 0 || h[r] > h[m])) m = r; const c = b.pilhas[m][--h[m]]; c.tipo = "imp"; c.reefer = this.rnd() < 0.04; c.etapa = 0; ord.push({ op: "U", b, r: m, c }); }
+        for (let q = 0; q < cap[j]; q++) { let m = -1; for (let r = 0; r < b.larg; r++) if (h[r] > 0 && (m < 0 || h[r] > h[m])) m = r; const c = b.pilhas[m][--h[m]]; c.tipo = "imp"; Object.assign(c, this.rnd() < G.TRANSB ? { trb: true, reefer: this.rnd() < 0.04 } : this.carga(0.04)); c.etapa = 0; ord.push({ op: "U", b, r: m, c }); }
         return ord;
       }));
     }
@@ -703,6 +717,7 @@ class Terminal {
   atraca(n) {
     const B = this.port.filter((p) => p.berco === n.berco), usa = n.k === 3 ? B : n.k === 2 ? [B[0], B[2]] : [B[1]];
     n.exp = [...this.cont].filter((c) => c.tipo === "exp" && c.navio === n && c.loc.t === "patio" && !c.pedido);
+    for (const o of n.planos.flat(2)) if (o.c.trb) this.reserva(o.c, n);
     n.E = Math.min(n.exp.length, n.U); let e = n.E, total = n.U; n.t0 = this.t;
     usa.forEach((p, z) => {                                   // proa ao sul: a primeira zona de baias é a mais ao sul
       p.navio = n; p.tarefas = [];
@@ -712,6 +727,13 @@ class Terminal {
       }
     });
     n.port = usa;
+  }
+  // reservas de um navio: n.rec conta todas, n.trb só as que chegam por outro navio
+  conta(n) { if (n.rec == null) { n.rec = n.trb = 0; for (const c of this.cont) if (c.dest === n || (c.tipo === "exp" && c.navio === n)) { n.rec++; if (c.trb) n.trb++; } } return n; }
+  // transbordo: já desce com o próximo navio marcado, de preferência do outro tipo (longo curso alimenta cabotagem e vice-versa)
+  reserva(c, de) {
+    const l = this.navios.filter((o) => o.est === "previsto" && o !== de && o.eta - this.t > G.DEADLINE && this.conta(o).rec < o.E), n = l.find((o) => o.longo !== de.longo && o.trb < o.E * 0.45) || l[0] || this.navios.findLast((o) => o.est === "previsto");
+    if (!n) { c.trb = false; return; } this.conta(n); n.rec++; n.trb++; c.dest = n; c.de = de;
   }
   passoNavio(n, dt) {
     const pose = (x, z, h) => { n.x = x; n.z = z; n.h = h; }, S = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
@@ -751,7 +773,10 @@ class Terminal {
   }
   rola(n) {                                                    // quem perdeu o navio embarca no próximo
     const px = this.navios.find((o) => o.est === "previsto"); if (!px) return;
-    for (const c of this.cont) if (c.tipo === "exp" && c.navio === n && c.loc.t !== "navio") { c.navio = px; c.pedido = false; if (px.rec != null) px.rec++; }
+    for (const c of this.cont) {
+      if (c.dest === n) { c.dest = px; if (px.rec != null) { px.rec++; px.trb++; } }
+      if (c.tipo === "exp" && c.navio === n && c.loc.t !== "navio") { c.navio = px; c.pedido = false; if (px.rec != null) { px.rec++; if (c.trb) px.trb++; } }
+    }
   }
   some(c) { c.foi = true; this.cont.delete(c); this.sairam.push(c); }
   posNavio(n, b, r, a) {
@@ -780,7 +805,7 @@ class Terminal {
     this.roda(p, dt);
   }
   fimPort(p) { p.naMao = false; p.tarefas.shift(); this.movs.push(this.t); }
-  livre(v, em) { v.cais = null; v.est = "livre"; v.em = em; v.ocioso = 0; v.op = null; v.dest = null; }
+  livre(v, em) { v.cais = v.tVez = null; v.est = "livre"; v.em = em; v.ocioso = 0; v.op = null; v.dest = null; }
   ttLeva(p, v, c) {
     if (p.fila.includes(v)) p.fila.splice(p.fila.indexOf(v), 1);
     const b = c.previsto && c.previsto.n + c.previsto.res < G.BAYCAP && this.cabe(c.previsto.q.pista, c.previsto.x) ? c.previsto : this.escolheBaia(c, v.x);
@@ -803,7 +828,7 @@ class Terminal {
       for (const o of livres) { if (o.dest || (o.est !== "livre" && !(o.volta && this.desvia(o, true)))) continue; const pi = c ? c.loc.b.q.pista : null, k = Math.abs(o.x - ax) + Math.abs(o.z - (c ? c.loc.b.q.zb : 20)) + (o.oc && o.oc.pi === pi && (ax - o.x) * pi.d < 0 ? 350 : 0) + (o.est === "livre" ? 0 : 60); if (k < d) { d = k; v = o; } }
       if (!v) return;
       v.dest = p; v.op = op;
-      const noCais = () => { if (this.cabeCais(p, op) && (!v.volta || this.desvia(v, true))) { v.vez = null; this.vaiCais(v, p, op); } else v.vez = noCais; }; // cais cheio: espera na baia do pátio
+      const noCais = () => { const vez = v.tVez ??= this.t; if (!this.tt.some((o) => o !== v && o.vez && o.dest === p && o.op === op && o.tVez < vez) && this.cabeCais(p, op) && (!v.volta || this.desvia(v, true))) { v.vez = v.tVez = null; this.vaiCais(v, p, op); } else v.vez = noCais; }; // cais cheio: espera na baia do pátio
       if (op === "U") noCais();
       else { c.pedido = true; const b = c.loc.b; this.vaiBaia(v, b, { tipo: "sai", v, c, feito: () => { c.etapa = 3; noCais(); } }); }
     }
@@ -816,12 +841,17 @@ class Terminal {
   }
 
   // ---------- caminhões ----------
+  hora() { return (((this.t / 3600 + G.HORA0) % 24) + 24) % 24; }
+  // com hora marcada as chegadas se espalham pelo dia; sem ela, seguem a procura
+  proximo() { const m = 3600 / Math.max(1, this.P.caminhoes); return this.P.agendado ? m * (0.6 + 0.8 * this.rnd()) : m / PROCURA[this.hora() | 0] * (0.35 + 1.3 * this.rnd()); }
   chegaCaminhao() {
     if ((this.filaGate.at(-1)?.d ?? 0) + 19 > FILA.L - 5) return; // via de acesso cheia: o caminhão nem chega a entrar na cena
     const v = { ...VEIC, rp: [], esq: [], tipo: "cam", id: ++this.nid, cor: (this.rnd() * 6) | 0, vel: 5.5, h: Math.PI, est: "fila", d: Math.min(FILA.L - 5, Math.max(1700, (this.filaGate.at(-1)?.d ?? 0) + 19)), tFila: this.t, caminho: [] };
-    // entrega de exportação só até 12 h antes do navio (deadline)
-    const alvo = this.rnd() < 0.5 && !this.cheio && this.navios.filter((n) => n.est === "previsto" && n.eta - this.t > G.DEADLINE && (n.rec ??= [...this.cont].filter((c) => c.navio === n).length) < n.E)[0];
-    if (alvo) { alvo.rec++; const c = this.novoCont({ tipo: "exp", navio: alvo, reefer: this.rnd() < 0.2 }); v.leva = c; c.loc = { t: "veic", v }; v.op = "entrega"; }
+    if (this.P.agendado) v.hora = Math.floor(this.hora() + (this.rnd() < 0.7 ? 0.2 : this.rnd() < 0.5 ? 1 : -1) + 24) % 24; // janela de 1 h; aceita até 1 h antes e 2 h depois
+    if (this.rnd() < G.VAZ.parte && this.cam.filter((k) => k.dep).length < 5) { this.pedeVazio(v); this.poeFila(v); this.filaGate.push(v); this.cam.push(v); return; }
+    // entrega de exportação só até 12 h antes do navio (deadline), deixando lugar para o transbordo
+    const alvo = this.rnd() < 0.5 && !this.cheio && this.navios.filter((n) => n.est === "previsto" && n.eta - this.t > G.DEADLINE && this.conta(n).rec - n.trb < n.E * (1 - G.TRANSB))[0];
+    if (alvo) { alvo.rec++; const c = this.novoCont({ tipo: "exp", navio: alvo, ...this.carga(0.2) }); v.leva = c; c.loc = { t: "veic", v }; v.op = "entrega"; }
     else {                                                       // retirada agendada: o caminhão já vem com o contêiner definido
       v.op = "retira"; const lista = [...this.cont].filter((c) => c.tipo === "imp" && c.loc.t === "patio" && !c.pedido);
       if (lista.length) { v.quer = lista[Math.floor(this.rnd() ** 1.6 * lista.length)]; v.quer.pedido = true; }
@@ -832,8 +862,10 @@ class Terminal {
     v.tr = FILA; v.s = FILA.L - v.d; this.pose(v); if (v.leva) this.sujos.add(v.leva);
   }
   passoGate(dt) {
-    if (this.t >= this.proxCam) { this.chegaCaminhao(); this.proxCam = this.t + (3600 / Math.max(1, this.P.caminhoes)) * (0.35 + 1.3 * this.rnd()); }
-    this.filaGate.forEach((v, i) => { let a = i ? this.filaGate[i - 1].d + 17.6 : 0; const u = this.ultimo; if (!i && u && u.est === "andando" && dist([u.x, u.z], [v.x, v.z]) < 18.5) a = v.d; if (v.d > a) { v.d = Math.max(a, v.d - v.vel * dt * (v.d - a > 60 ? 1.9 : 0.9)); } this.poeFila(v); });
+    if (this.t >= this.proxCam) { this.chegaCaminhao(); this.proxCam = this.t + this.proximo(); }
+    this.filaGate.forEach((v, i) => { let a = i ? this.filaGate[i - 1].d + 17.6 : 0; if (a > D_VAZIO - 44 && a < D_VAZIO && v.d >= D_VAZIO) a = D_VAZIO; if (v.dep) a = Math.max(a, D_VAZIO); // não para na entrada do pátio de vazios
+      const u = this.ultimo; if (!i && u && u.est === "andando" && dist([u.x, u.z], [v.x, v.z]) < 18.5) a = v.d; const w = this.desviou; if (w && v.d > D_VAZIO - 8 && v.d < D_VAZIO + 40) { if (w.est === "foi" || w.x > 512) this.desviou = null; else if (dist([w.x, w.z], [v.x, v.z]) < 21) a = v.d; } if (v.d > a) { v.d = Math.max(a, v.d - v.vel * dt * (v.d - a > 60 ? 1.9 : 0.9)); } this.poeFila(v); });
+    this.saiProVazio();
     if (this.gateParado > 0) { this.gateParado -= dt; return; }
     for (let i = 0; i < this.P.gates; i++) {
       const v = this.gates[i], x = G.GATE.lanes[i];
@@ -854,7 +886,7 @@ class Terminal {
   }
   // saída: (scanner) -> gate OUT -> vaga de conferência -> avenida
   vaiEmbora(v, b) {
-    if (b && v.leva && this.rnd() < 0.15) this.paraScan++; // sorteio de 15% das retiradas. Vai um de cada vez: com o scanner ocupado, o sorteado é o próximo a sair do pátio
+    if (b && v.leva && !v.leva.vazio && this.rnd() < 0.15) this.paraScan++; // sorteio de 15% das retiradas. Vai um de cada vez: com o scanner ocupado, o sorteado é o próximo a sair do pátio
     const scan = b && v.leva && this.paraScan > 0 && !this.cam.some((k) => k.noScan); if (scan) { this.paraScan--; v.noScan = true; } const o = this.origem(v), nos = MALHA.rota(o.p, o.sai, [scan ? "s7" : "c2"], scan ? [G.SCAN.x, 262] : [186, 240]), pre = o.pre(nos[1]);
     const E = (x) => this.viagem(pre, nos, { prox: scan && "c3", E: scan ? [{ c: [G.SCAN.x, 262], o: 1.9, m: 1 }, { c: [G.SCAN.x + 20, 262] }] : [{ c: [x, 231] }, { c: [x, G.SAIDA.z], m: 1 }, { c: [x, G.SAIDA.z + 20] }] });
     this.segue(v, E(G.SAIDA.lanes[0]), scan ? () => { v.est = "scanner"; v.scan = 120; this.filaScan.push(v); } : null); v.em = { t: "rua" }; this.saindo(v, o, pre);
@@ -890,6 +922,46 @@ class Terminal {
     this.segue(v, [...(antes || [{ c: [x, z] }, { c: [x, 262], o: RUA, z: 1 }]), ...VOLTA.slice(1).map((c) => ({ c, o: RUA }))], () => { v.est = "foi"; if (v.leva) this.some(v.leva); }, 12);
   }
 
+  // ---------- pátio de vazios ----------
+  // O caminhão sai da fila antes do gate, para ao lado da reach stacker e vai embora pela avenida. Uns devolvem vazio, outros buscam um para encher.
+  encheVazios() {
+    const V = G.VAZ; this.vaz = Array.from({ length: V.nx }, () => Array.from({ length: V.nz }, () => [])); this.desviou = null;
+    this.vaz.forEach((col, i) => { let n = Math.round(V.nz * V.alto * (0.45 + this.rnd() * 0.3)); for (const [r, p] of col.entries()) while (p.length < V.alto && n-- > 0) this.guardaVazio(this.novoCont({ tipo: "vaz", vazio: true, etapa: 1 }), i, r); });
+    this.reach = V.col.map(([a, b], id) => ({ tipo: "reach", id, lo: a, hi: b, x: V.x0 + (a + b) / 2 * 12.7, z: V.meio, y: 6, h: -Math.PI / 2, v: { x: 2.6, z: 1.9, y: 0.5, h: 0.22 }, prog: [], seg: null, fila: [], atual: null }));
+  }
+  guardaVazio(c, i, r) { this.vaz[i][r].push(c); c.loc = { t: "vaz", i, r }; this.sujos.add(c); }
+  nVaz(i) { return this.vaz[i].reduce((s, p) => s + p.length, 0); }
+  pedeVazio(v) {
+    const V = G.VAZ, cols = V.col.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, k) => a + k)), tot = cols.reduce((s, i) => s + this.nVaz(i), 0) / (cols.length * V.nz * V.alto);
+    const conta = (i, op) => this.cam.filter((k) => k.dep && k.col === i && k.op === op).length, traz = this.rnd() < 1 - tot;   // pátio cheio: mais gente busca do que devolve
+    const g = this.reach.reduce((a, b) => (b.fila.length < a.fila.length || (b.fila.length === a.fila.length && this.rnd() < 0.5) ? b : a)), l = cols.filter((i) => i >= g.lo && i <= g.hi), saldo = (i) => this.nVaz(i) + (traz ? conta(i, "devolve") : -conta(i, "busca"));
+    v.dep = g; v.op = traz ? "devolve" : "busca"; v.col = l.reduce((a, b) => ((traz ? saldo(b) < saldo(a) : saldo(b) > saldo(a)) ? b : a));
+    if (traz) { const c = this.novoCont({ tipo: "vaz", vazio: true, etapa: 0 }); v.leva = c; c.loc = { t: "veic", v }; }
+  }
+  saiProVazio() {
+    const k = this.filaGate.findIndex((v) => v.dep && v.d <= D_VAZIO + 0.1); if (k < 0 || (this.desviou && dist([this.desviou.x, this.desviou.z], [this.filaGate[k].x, this.filaGate[k].z]) < 24)) return; const v = this.filaGate[k], x = G.VAZ.x0 + v.col * 12.7, z = G.VAZ.via;
+    this.filaGate.splice(k, 1); this.desviou = v; v.tr = new Rota(FILA.p); v.s = FILA.L - v.d; const [a, b] = FILA.em(v.s);
+    this.segue(v, [{ c: [a, b] }, { c: [497, 353.5], r: 22 }, { c: [516, z], r: 18 }, { c: [x, z], m: 1 }, { c: [x + 20, z] }], () => { v.est = "vazio"; v.dep.fila.push(v); });
+  }
+  passoReach(g, dt) {
+    if (!g.prog.length) {
+      g.atual = g.fila.shift() || null; const v = g.atual, V = G.VAZ;
+      if (v) {
+        const x = V.x0 + v.col * 12.7, col = this.vaz[v.col], cima = V.via - V.braco, para = (z, y) => ({ z, y }), sul = { h: Math.PI / 2 }, norte = { h: -Math.PI / 2 }, longe = Math.abs(x - g.x) > 0.5;
+        g.prog.push({ z: V.meio, y: 6 }); if (longe) g.prog.push({ h: x > g.x ? 0 : Math.PI }, { x });
+        const vai = () => { this.segue(v, [{ c: [v.x, V.via] }, ...SAI_VAZIO.map((c) => ({ c, r: 14 }))], () => { v.est = "foi"; if (v.leva) this.some(v.leva); }); };
+        if (v.op === "devolve") {
+          let r, y; g.prog.push(sul, { y: 3.2 }, { z: cima }, { y: 1.5 }, { espera: 14 }, { faz: () => { const c = v.leva; v.leva = null; this.pega(g, c); vai(); } }, { y: 4 }, { z: V.meio }, norte,
+            { faz: () => { r = col.findIndex((p) => p.length < V.alto); if (r < 0) r = V.nz - 1; y = col[r].length * G.CH; const z = V.z0 + r * 2.55 + V.braco; g.prog.splice(1, 0, para(z + 3.2, y + 0.7), { z }, { y }, { espera: 9 }, { faz: () => { const c = g.seg; g.seg = null; this.guardaVazio(c, v.col, r); c.etapa = 1; } }, { y: y + 0.8 }, { z: V.meio }); } });
+        } else {
+          const r = col.findLastIndex((p) => p.length); if (r < 0) { g.prog = []; vai(); return; } const y = (col[r].length - 1) * G.CH, z = V.z0 + r * 2.55 + V.braco;
+          g.prog.push(norte, para(z + 3.2, y + 0.8), { z }, { y }, { espera: 12 }, { faz: () => this.pega(g, col[r].pop()) }, { y: y + 0.8 }, { z: V.meio }, sul, { y: 3.2 }, { z: cima }, { y: 1.5 }, { espera: 12 }, { faz: () => { this.poeVeic(g, v); v.leva.etapa = 2; vai(); } }, { y: 4 }, { z: V.meio });
+        }
+      } else if (Math.abs(g.y - 6) > 0.1) g.prog.push({ y: 6 });
+    }
+    this.roda(g, dt); if (g.seg) this.sujos.add(g.seg);
+  }
+
   // ---------- relógio ----------
   passo(dt) {
     this.t += dt;
@@ -901,6 +973,7 @@ class Terminal {
     this.despacha();
     for (const p of this.port) this.passoPort(p, dt);
     for (const g of this.rtg) this.passoRTG(g, dt);
+    for (const g of this.reach) this.passoReach(g, dt);
     this.passoGate(dt);
     for (const pi of this.pistas) if (pi.oc.length) this.passoPista(pi);
     const todos = [...this.tt, ...this.cam];
@@ -918,12 +991,14 @@ class Terminal {
   muda(k, v) {
     this.P[k] = v;
     if (k === "tratores") this.ajustaTT();
-    if (k === "caminhoes") this.proxCam = Math.min(this.proxCam, this.t + 3600 / v);
+    if (k === "caminhoes" || k === "agendado") this.proxCam = Math.min(this.proxCam, this.t + this.proximo());
     if (k === "intervalo") { let e = null; for (const n of this.navios) if (n.est === "previsto") { n.eta = e == null ? Math.min(n.eta, this.t + v * 3600) : e + v * 3600; e = n.eta; } if (e != null) this.proxNavio = e + v * 3600; }
   }
   pos(c) {
     const l = c.loc;
     if (l.t === "patio") return { x: l.b.x, z: this.zFila(l.b.q, l.r), y: l.b.pilhas[l.r].indexOf(c) * G.CH, h: 0 };
+    if (l.t === "vaz") return { x: G.VAZ.x0 + l.i * 12.7, z: G.VAZ.z0 + l.r * 2.55, y: this.vaz[l.i][l.r].indexOf(c) * G.CH, h: 0 };
+    if (l.t === "maq" && l.m.tipo === "reach") return { x: l.m.x + Math.cos(l.m.h) * G.VAZ.braco, z: l.m.z + Math.sin(l.m.h) * G.VAZ.braco, y: l.m.y, h: l.m.h + Math.PI / 2 };
     if (l.t === "maq") return { x: l.m.x, z: l.m.z, y: l.m.y, h: 0 };
     if (l.t === "veic") return { x: l.v.x, z: l.v.z, y: 1.5, h: l.v.h };
     return this.posNavio(l.n, l.b, l.r, l.b.pilhas[l.r].indexOf(c));
@@ -937,6 +1012,7 @@ class Terminal {
     const aBordo = (p) => { const n = p.navio, j = p.tarefas.find((t) => t.op === "L"), q = n && j ? this.posNavio(n, j.b, j.r, j.b.pilhas[j.r].length) : null, x = q ? q.x : p.x; P.push([x, 2.8, G.LANE_L], [x, G.ALTO + 1.3, G.LANE_L]); if (q) { P.push([x, G.ALTO + 1.3, q.z], [x, q.y + 1.3, q.z]); fim = q; } };
     const chaoDe = (o, d) => { const l = this.previsao(o, d); if (l) chao(l); };
     const saida = (b) => { P.push([b.x, 17.3, b.q.zs], [b.x, 2.8, b.q.zs]); chaoDe({ pi: b.q.pista, x: b.x }, { saida: 1 }); fim = { x: G.SAIDA.lanes[0], y: 1.5, z: G.SAIDA.z, h: Math.PI / 2 }; };
+    if (c.tipo === "vaz") { if (l.t === "veic") chao(l.v.caminho.slice(l.v.k)); return { P, fim: null }; }
     if (imp && (l.t === "navio" || (l.t === "maq" && l.m.tipo === "port"))) {
       const b = (c.previsto ??= this.escolheBaia(c, o.x)); P.push([o.x, G.ALTO + 1.3, o.z], [o.x, G.ALTO + 1.3, G.LANE_U], [o.x, 2.8, G.LANE_U]);
       chaoDe({ pi: this.cais[o.x < 351 ? 0 : 1].U, x: o.x }, { pi: b.q.pista, x: b.x }); guarda(b);
@@ -952,7 +1028,7 @@ class Terminal {
     return { P, fim };
   }
   sobre(c) {                                                   // quem precisa sair antes
-    if (c.loc.t === "patio") return this.acima(c); if (c.loc.t !== "navio") return []; const p = c.loc.b.pilhas[c.loc.r]; return p.slice(p.indexOf(c) + 1);
+    if (c.loc.t === "patio") return this.acima(c); if (c.loc.t === "vaz") { const p = this.vaz[c.loc.i][c.loc.r]; return p.slice(p.indexOf(c) + 1); } if (c.loc.t !== "navio") return []; const p = c.loc.b.pilhas[c.loc.r]; return p.slice(p.indexOf(c) + 1);
   }
   numeros() {
     const n = this.quadras.reduce((s, q) => s + q.baias.reduce((a, b) => a + b.n, 0), 0), md = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);

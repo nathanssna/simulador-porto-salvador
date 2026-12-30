@@ -31,7 +31,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #lado{position:fixed;z-index:4;top:76px;right:max(16px,2vw);width:min(372px,calc(100vw - 32px));max-height:calc(100% - 250px);overflow:auto;padding:18px 20px 20px;border-radius:14px;background:rgba(8,26,36,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);scrollbar-width:thin}
 #fecha{float:right;margin:-7px -8px 0 8px;background:rgba(255,255,255,.1)}#lado h2{font-size:19px;font-weight:650;margin-bottom:8px}#lado h3{font-size:15px;font-weight:650;margin:20px 0 6px}#lado p,#lado li{font-size:14px;color:rgba(255,255,255,.88)}#lado ul{padding-left:18px;display:grid;gap:5px}#lado a{color:#8fd6ff}
 .pre{display:flex;flex-wrap:wrap;gap:6px;clear:both}.pre button{background:rgba(255,255,255,.1);font-size:14px}.pre button:hover{background:rgba(255,255,255,.2)}.nota{margin-top:8px!important;color:var(--fraco)!important}
-#lado label{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-top:12px;font-size:14px}#lado output{font-weight:650;font-variant-numeric:tabular-nums}#lado label input{grid-column:1/-1;width:100%;height:26px;accent-color:var(--lar);margin:0}
+#lado label{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-top:12px;font-size:14px}#lado output{font-weight:650;font-variant-numeric:tabular-nums}#lado label.liga{display:flex;align-items:center;gap:10px;margin-top:16px}#lado label input{grid-column:1/-1;width:100%;height:26px;accent-color:var(--lar);margin:0}#lado label.liga input{width:18px;height:18px;flex:none}
 .graf{margin-top:10px;font-size:13px;color:var(--fraco)}.graf canvas{display:block;width:100%;height:46px;margin-top:2px}
 .etq{position:fixed;z-index:1;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .25s}.etq.on{opacity:1}.etq b{position:absolute;left:0;bottom:8px;transform:translateX(-50%);white-space:nowrap;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:650;background:var(--lar);color:#2b0f00}
 #e-des b{background:#0b2029;color:#ffc09a;box-shadow:inset 0 0 0 1.5px var(--lar)}#e-blo b{background:#8fd6ff;color:#04202f}
@@ -71,12 +71,13 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
     <h2>Mexa na operação</h2>
     <div class="pre"><button data-p="hoje">Hoje</button><button data-p="cheio">Após a ampliação</button><button data-p="mistura">Pátio misturado</button><button data-p="queda">Gate fora do ar por 2 h</button></div>
     <p class="nota" id="pnota">Escolha uma situação ou ajuste os controles.</p>
-    <label>Um navio a cada <output id="o-intervalo"></output><input type="range" id="r-intervalo" min="4" max="16" step="0.5"></label>
+    <label>Um navio a cada <output id="o-intervalo"></output><input type="range" id="r-intervalo" min="8" max="30" step="0.5"></label>
     <label>Portêineres por navio <output id="o-portPorNavio"></output><input type="range" id="r-portPorNavio" min="1" max="3"></label>
     <label>Tratores de pátio <output id="o-tratores"></output><input type="range" id="r-tratores" min="3" max="60"></label>
     <label>RTGs no pátio <output id="o-rtgs"></output><input type="range" id="r-rtgs" min="12" max="23"></label>
     <label>Caminhões por hora <output id="o-caminhoes"></output><input type="range" id="r-caminhoes" min="5" max="120" step="5"></label>
     <label>Faixas de entrada no gate <output id="o-gates"></output><input type="range" id="r-gates" min="1" max="6"></label>
+    <label class="liga"><input type="checkbox" id="agendado"> Caminhões com hora marcada</label>
     <p class="nota">Portêineres valem a partir do próximo navio. Mudar os RTGs recomeça a simulação.</p>
     <h3>O que está acontecendo</h3><p id="leitura"></p>
     <div class="graf">Contêineres por hora no cais<canvas id="g1"></canvas></div><div class="graf">Caminhões na fila do gate<canvas id="g2"></canvas></div><div class="graf">Ocupação do pátio<canvas id="g3"></canvas></div><p class="nota">Até 24 horas de operação.</p>
@@ -92,7 +93,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
       <li>9 portêineres: 3 Panamax, 3 Super Post Panamax e 3 New Panamax.</li>
       <li>40 tratores, 12 deles elétricos, e 16 RTGs. A Abratec cita 35 tratores e 14 RTGs.</li>
       <li>Ciclo de caminhão de 26 min e entrega de exportação até 12 h antes do navio.</li>
-      <li>Média de 76 contêineres por hora citada em 2023, com recorde de 110.</li>
+      <li>Média de 76 contêineres por hora citada em 2023, com recorde de 110; em 2025, a imprensa citou 70.</li>
       <li>Em setembro de 2024, uma falha no sistema de acesso formou fila de mais de 6 km.</li>
       <li>Posição do sol calculada para a latitude de Salvador.</li>
     </ul>
@@ -102,6 +103,10 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
       <li>A divisão das quadras, os nomes A1 a J e as regras de empilhamento.</li>
       <li>Sentido das ruas internas, posição do scanner, das vagas de conferência e das 60 vagas dos tratores de pátio.</li>
       <li>Cores e detalhes dos equipamentos, altura de prédios sem essa informação no mapa e cerca de 16 mil casas geradas onde o mapa está vazio.</li>
+      <li>Um navio a cada 18,5 h e cerca de 700 contêineres por escala: conta minha a partir de mais de 470 navios por ano e cerca de 560 mil TEU em 2025.</li>
+      <li>26% da descarga segue em outro navio (transbordo), proporção de um único mês, agosto de 2024. Os 20% de vazios no restante são estimativa.</li>
+      <li>Um em cada cinco caminhões vai ao pátio de vazios. A posição e o tamanho desse pátio, a saída dele e as duas reach stackers em operação são suposições.</li>
+      <li>O terminal usa agendamento, mas as regras não são públicas: a janela de 1 hora, com tolerância de 1 hora antes e 2 depois, é a de Santos em 2023. As horas de pico sem agendamento são inventadas.</li>
       <li>Todas as caixas têm 40 pés. Velocidades, 3 faixas de gate e 15% das retiradas no scanner.</li>
       <li>40 min de conferência na saída, valor ajustado para o ciclo ficar perto dos 26 min.</li>
       <li>Fachadas, telhados e cores das casas e prédios, e as árvores da encosta e dos quintais. A posição dos prédios e o relevo são reais.</li>

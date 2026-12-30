@@ -23,7 +23,10 @@ const MODELOS = (() => {
   function carro() { const m = new Molde(64); m.caixa(0, 0.35, 0, 4.2, 0.6, 1.75, [200, 200, 200], TINTA); m.hexa([[-1.7, 0.95, -0.8], [1.1, 0.95, -0.8], [1.1, 0.95, 0.8], [-1.7, 0.95, 0.8], [-1.3, 1.5, -0.68], [0.45, 1.5, -0.68], [0.45, 1.5, 0.68], [-1.3, 1.5, 0.68]], "#1a252c", VIDRO); m.caixa(0, 0.1, 0, 3.4, 0.3, 1.7, PRETO); for (const z of [-0.6, 0.6]) { m.caixa(2.12, 0.55, z, 0.04, 0.16, 0.3, "#fff6e0", FAROL); m.caixa(-2.12, 0.6, z, 0.04, 0.14, 0.3, "#ff2413", FAROL); } return m; }
   function onibus() { const m = new Molde(64); m.caixa(0, 0.4, 0, 12, 2.7, 2.5, [200, 200, 200], TINTA); for (const s of [-1, 1]) { m.caixa(0, 1.5, s * 1.26, 11.2, 1, 0.03, "#1a252c", VIDRO); m.caixa(6.02, 0.8, s * 0.9, 0.04, 0.25, 0.4, "#fff6e0", FAROL); for (const x of [-3.6, 3.8]) roda(m, x, s * 1.1, 0.5); } m.caixa(6.01, 1.3, 0, 0.04, 1.4, 2.2, "#1a252c", VIDRO); m.caixa(-1, 3.1, 0, 3, 0.3, 1.6, BRANCO); return m; }
   function empilhadeira() {                                    // reach stacker
-    const m = new Molde(); m.caixa(-0.5, 1.1, 0, 7.4, 1.2, 3.2, "#c8402a", METAL); m.caixa(-3.6, 1.2, 0, 1.6, 1.6, 3.4, "#33393d", METAL); for (const s of [-1, 1]) { roda(m, 2.4, s * 1.7, 0.95, 0.9); roda(m, -2.8, s * 1.6, 0.9, 0.6); } m.caixa(-0.6, 2.3, 0, 1.8, 1.9, 1.5, "#23323b", VIDRO); m.caixa(-0.6, 4.2, 0, 2, 0.15, 1.7, "#c8402a"); m.viga([-3, 3.2, 0], [5.4, 7.4, 0], 0.9, 1, "#e0a21c"); m.viga([5.4, 7.4, 0], [6.2, 6.2, 0], 0.5, 0.5, PRETO); m.caixa(6.2, 5.8, 0, 0.7, 0.5, 12, "#e0a21c", METAL); return m;
+    const m = new Molde(); m.caixa(-0.5, 1.1, 0, 7.4, 1.2, 3.2, "#c8402a", METAL); m.caixa(-3.6, 1.2, 0, 1.6, 1.6, 3.4, "#33393d", METAL); for (const s of [-1, 1]) { roda(m, 2.4, s * 1.7, 0.95, 0.9); roda(m, -2.8, s * 1.6, 0.9, 0.6); } m.caixa(-0.6, 2.3, 0, 1.8, 1.9, 1.5, "#23323b", VIDRO); m.caixa(-0.6, 4.2, 0, 2, 0.15, 1.7, "#c8402a"); return m;
+  }
+  function bracoReach() { const m = new Molde(); m.viga([0, 0, 0], [0, 0, -7], 1, 0.95, "#e0a21c"); m.viga([0, 0, -6], [0, 0, -10], 0.7, 0.65, "#c98f16"); return m; } // 10 m, estica pela escala; sobe girando na base
+  function garraReach() { const m = new Molde(); m.caixa(0, 0, 0, 12, 0.42, 0.8, "#e0a21c", METAL); for (const x of [-5.9, 5.9]) m.caixa(x, -0.15, 0, 0.3, 0.45, 2.4, "#e0a21c", METAL); m.caixa(0, 0.4, 0, 1.6, 0.7, 1, PRETO); return m;
   }
 
   // ---------- barcos. Origem no centro, na linha d'água. O porta-contêineres está em modelos_porto.js ----------
@@ -128,5 +131,5 @@ const MODELOS = (() => {
   const cubo = (cor, mat = CONCRETO) => { const m = new Molde(32); m.caixa(0, 0, 0, 1, 1, 1, cor, mat); return m; };
   function defensa() { const m = new Molde(64); m.cil([0, -0.4, -0.2], [0, -0.4, -1], 0.7, BORRACHA, FOSCO, 10); m.caixa(0, -2.4, -1.15, 2, 3, 0.3, "#2c3236", METAL); return m; }
   function cabeco() { const m = new Molde(64); m.cil([0, 0, 0], [0, 0.6, 0], 0.32, AMARELO, METAL, 8); m.cil([0, 0.6, 0], [0, 0.85, 0], 0.5, AMARELO, METAL, 8); return m; }
-  return { carro, onibus, empilhadeira, graneleiro, rebocador, balsa, lancha, saveiro, mastro, poste, arvore, pedra, farol, elevadorLacerda, guaritas, scanner, cubo, defensa, cabeco, CONVES };
+  return { carro, onibus, empilhadeira, bracoReach, garraReach, graneleiro, rebocador, balsa, lancha, saveiro, mastro, poste, arvore, pedra, farol, elevadorLacerda, guaritas, scanner, cubo, defensa, cabeco, CONVES };
 })();
